@@ -1,0 +1,1529 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>Стена — Бесконечный подъём (Pro Edition)</title>
+    <style>
+        * {
+            box-sizing: border-box;
+            margin: 0;
+            padding: 0;
+            user-select: none;
+            -webkit-user-select: none;
+            -webkit-tap-highlight-color: transparent;
+        }
+        html, body {
+            width: 100%;
+            height: 100%;
+            overflow: hidden;
+            background: #070b12;
+            font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+            touch-action: manipulation;
+        }
+        canvas {
+            display: block;
+            width: 100%;
+            height: 100%;
+        }
+        #hud {
+            position: fixed;
+            top: 1.1rem;
+            left: 1.1rem;
+            right: 1.1rem;
+            display: flex;
+            justify-content: space-between;
+            align-items: flex-start;
+            pointer-events: none;
+            z-index: 20;
+            gap: 0.75rem;
+        }
+        .meters-box {
+            background: rgba(9, 13, 22, 0.78);
+            backdrop-filter: blur(10px);
+            -webkit-backdrop-filter: blur(10px);
+            border: 1px solid rgba(255, 255, 255, 0.13);
+            border-radius: 1rem;
+            padding: 0.65rem 0.95rem;
+            color: #f8fafc;
+            box-shadow: 0 10px 28px rgba(0, 0, 0, 0.35);
+        }
+        #meters {
+            font-size: 1.85rem;
+            font-weight: 900;
+            line-height: 1.05;
+            font-variant-numeric: tabular-nums;
+            letter-spacing: -0.02em;
+        }
+        #zone-name {
+            font-size: 0.75rem;
+            color: #94a3b8;
+            font-weight: 700;
+            margin-top: 0.2rem;
+        }
+        .badges-row {
+            display: flex;
+            flex-wrap: wrap;
+            gap: 0.35rem;
+            margin-top: 0.35rem;
+        }
+        .pill {
+            display: none;
+            font-size: 0.6875rem;
+            font-weight: 800;
+            padding: 0.16rem 0.5rem;
+            border-radius: 999px;
+            letter-spacing: 0.02em;
+        }
+        .pill.show { display: inline-block; }
+        .pill.slide {
+            background: rgba(251, 191, 36, 0.2);
+            color: #fbbf24;
+            border: 1px solid rgba(251, 191, 36, 0.35);
+        }
+        .pill.fall {
+            background: rgba(239, 68, 68, 0.25);
+            color: #fca5a5;
+            border: 1px solid rgba(239, 68, 68, 0.45);
+        }
+        .pill.combo {
+            background: rgba(99, 102, 241, 0.25);
+            color: #c7d2fe;
+            border: 1px solid rgba(129, 140, 248, 0.45);
+        }
+        .pill.wind {
+            background: rgba(56, 189, 248, 0.2);
+            color: #7dd3fc;
+            border: 1px solid rgba(56, 189, 248, 0.35);
+        }
+        .right-hud {
+            display: flex;
+            flex-direction: column;
+            align-items: flex-end;
+            gap: 0.45rem;
+        }
+        .best-box {
+            background: rgba(9, 13, 22, 0.78);
+            backdrop-filter: blur(10px);
+            -webkit-backdrop-filter: blur(10px);
+            border: 1px solid rgba(255, 255, 255, 0.13);
+            border-radius: 1rem;
+            padding: 0.5rem 0.8rem;
+            color: #94a3b8;
+            font-size: 0.7rem;
+            font-weight: 800;
+            text-align: right;
+            box-shadow: 0 10px 28px rgba(0, 0, 0, 0.35);
+        }
+        .best-box b {
+            display: block;
+            color: #fbbf24;
+            font-size: 1.05rem;
+            font-variant-numeric: tabular-nums;
+        }
+        .hud-controls {
+            display: flex;
+            gap: 0.4rem;
+            pointer-events: auto;
+        }
+        .icon-btn {
+            background: rgba(9, 13, 22, 0.82);
+            backdrop-filter: blur(8px);
+            border: 1px solid rgba(255, 255, 255, 0.15);
+            color: #e2e8f0;
+            border-radius: 0.75rem;
+            padding: 0.4rem 0.65rem;
+            font-size: 0.75rem;
+            font-weight: 800;
+            cursor: pointer;
+            transition: transform 0.12s, background 0.15s;
+        }
+        .icon-btn:active {
+            transform: scale(0.94);
+            background: rgba(30, 41, 59, 0.9);
+        }
+        .icon-btn.muted {
+            color: #64748b;
+            border-color: rgba(100, 116, 139, 0.25);
+        }
+        #hint {
+            position: fixed;
+            bottom: 2.2rem;
+            left: 50%;
+            transform: translateX(-50%);
+            background: rgba(9, 13, 22, 0.82);
+            backdrop-filter: blur(8px);
+            border: 1px solid rgba(255, 255, 255, 0.15);
+            color: #f1f5f9;
+            padding: 0.6rem 1.1rem;
+            border-radius: 999px;
+            font-size: 0.85rem;
+            font-weight: 700;
+            pointer-events: none;
+            transition: opacity 0.45s ease;
+            white-space: nowrap;
+            z-index: 20;
+            box-shadow: 0 10px 24px rgba(0, 0, 0, 0.4);
+        }
+        #toast {
+            position: fixed;
+            top: 6.2rem;
+            left: 50%;
+            transform: translateX(-50%) translateY(-8px);
+            background: rgba(15, 23, 42, 0.9);
+            border: 1px solid rgba(251, 191, 36, 0.45);
+            color: #fef08a;
+            padding: 0.45rem 0.95rem;
+            border-radius: 999px;
+            font-size: 0.78rem;
+            font-weight: 800;
+            pointer-events: none;
+            opacity: 0;
+            transition: opacity 0.25s, transform 0.25s;
+            white-space: nowrap;
+            z-index: 25;
+        }
+        #toast.visible {
+            opacity: 1;
+            transform: translateX(-50%) translateY(0);
+        }
+    </style>
+</head>
+<body>
+    <div id="hud">
+        <div class="meters-box">
+            <div id="meters">0 м</div>
+            <div id="zone-name">Цоколь • Старый кирпич</div>
+            <div class="badges-row">
+                <span id="pill-slide" class="pill slide">СКОЛЬЗИТ</span>
+                <span id="pill-fall" class="pill fall">ПАДАЕТ • НАЖАТИЯ ЗАБЛОКИРОВАНЫ</span>
+                <span id="pill-combo" class="pill combo">КОМБО x2</span>
+                <span id="pill-wind" class="pill wind">БОКОВОЙ ВЕТЕР</span>
+            </div>
+        </div>
+        <div class="right-hud">
+            <div class="best-box">
+                РЕКОРД
+                <b id="best">0 м</b>
+            </div>
+            <div class="hud-controls">
+                <button id="btn-sound" class="icon-btn" type="button" title="Звук">🔊 ЗВУК</button>
+                <button id="btn-gear" class="icon-btn" type="button" title="Стиль человечка">🧍 СТИЛЬ</button>
+            </div>
+        </div>
+    </div>
+
+    <div id="toast">Новая веха!</div>
+    <div id="hint">Жми на экран или пробел, чтобы лезть выше</div>
+    <canvas id="game"></canvas>
+
+    <script>
+    (() => {
+        'use strict';
+
+        // =========================================================================
+        // 1. DOM И ИНИЦИАЛИЗАЦИЯ ХОЛСТА С ВЫСОКИМ DPI
+        // =========================================================================
+        const canvas = document.getElementById('game');
+        const ctx = canvas.getContext('2d', { alpha: false });
+
+        const metersEl = document.getElementById('meters');
+        const zoneEl = document.getElementById('zone-name');
+        const bestEl = document.getElementById('best');
+        const hintEl = document.getElementById('hint');
+        const toastEl = document.getElementById('toast');
+
+        const pillSlide = document.getElementById('pill-slide');
+        const pillFall = document.getElementById('pill-fall');
+        const pillCombo = document.getElementById('pill-combo');
+        const pillWind = document.getElementById('pill-wind');
+
+        const btnSound = document.getElementById('btn-sound');
+        const btnGear = document.getElementById('btn-gear');
+
+        let W = 0;
+        let H = 0;
+        let DPR = 1;
+
+        function resizeCanvas() {
+            DPR = Math.min(window.devicePixelRatio || 1, 2.5);
+            W = Math.max(320, window.innerWidth);
+            H = Math.max(480, window.innerHeight);
+            canvas.width = Math.round(W * DPR);
+            canvas.height = Math.round(H * DPR);
+            ctx.setTransform(DPR, 0, 0, DPR, 0, 0);
+        }
+
+        window.addEventListener('resize', resizeCanvas, { passive: true });
+        resizeCanvas();
+
+        // =========================================================================
+        // 2. КОНСТАНТЫ, БИОМЫ БАШНИ, ПЛАКАТЫ И СТИЛИ ЧЕЛОВЕЧКА
+        // =========================================================================
+        const PIXELS_PER_METER = 38;
+        const CHUNK_H = 260;
+        const ZONE_METERS = 120;
+
+        // Пороги АФК-поведения
+        const AFK_SLIDE_DELAY = 1.35;   // секунд без тапов до начала скольжения
+        const AFK_FALL_DELAY = 2.65;    // секунд без тапов до срыва в быстрое падение
+        const SLIDE_SPEED_PX = 52;      // скорость скольжения вниз (px/s)
+        const FALL_GRAVITY_PX = 1040;   // ускорение свободного падения (px/s^2)
+
+        const ZONES = [
+            {
+                id: 'brick_old',
+                name: 'Цоколь • Старый кирпич',
+                wall: '#5e2c23',
+                mortar: '#381711',
+                highlight: '#7c3d31',
+                shadow: '#2b100b',
+                sky: ['#1e293b', '#090e1a'],
+                tex: 'brick',
+                accent: '#fb923c'
+            },
+            {
+                id: 'concrete_slab',
+                name: 'Промзона • Бетонные плиты',
+                wall: '#475569',
+                mortar: '#1e293b',
+                highlight: '#64748b',
+                shadow: '#0f172a',
+                sky: ['#334155', '#111827'],
+                tex: 'concrete',
+                accent: '#94a3b8'
+            },
+            {
+                id: 'clinker_loft',
+                name: 'Лофт • Жёлтый клинкер',
+                wall: '#966326',
+                mortar: '#573610',
+                highlight: '#b87d35',
+                shadow: '#3b2308',
+                sky: ['#1e3a5f', '#0b1324'],
+                tex: 'herringbone',
+                accent: '#fbbf24'
+            },
+            {
+                id: 'blue_glass',
+                name: 'Бизнес-центр • Синее стекло',
+                wall: '#1d4ed8',
+                mortar: '#93c5fd',
+                highlight: '#3b82f6',
+                shadow: '#1e3a8a',
+                sky: ['#0369a1', '#082f49'],
+                tex: 'glass',
+                accent: '#38bdf8'
+            },
+            {
+                id: 'marble_clouds',
+                name: 'Облака • Мраморная башня',
+                wall: '#cbd5e1',
+                mortar: '#64748b',
+                highlight: '#f8fafc',
+                shadow: '#475569',
+                sky: ['#38bdf8', '#0284c7'],
+                tex: 'marble',
+                accent: '#e0f2fe'
+            },
+            {
+                id: 'basalt_strato',
+                name: 'Стратосфера • Тёмный базальт',
+                wall: '#1e1b4b',
+                mortar: '#4f46e5',
+                highlight: '#312e81',
+                shadow: '#09071a',
+                sky: ['#1e1b4b', '#050711'],
+                tex: 'hex',
+                accent: '#818cf8'
+            },
+            {
+                id: 'neon_cyber',
+                name: 'Высот-сити • Неоновые панели',
+                wall: '#111827',
+                mortar: '#ec4899',
+                highlight: '#1f2937',
+                shadow: '#030712',
+                sky: ['#311042', '#06060f'],
+                tex: 'grid_neon',
+                accent: '#f472b6'
+            },
+            {
+                id: 'gold_monolith',
+                name: 'Космос • Золотой монолит',
+                wall: '#78350f',
+                mortar: '#fbbf24',
+                highlight: '#b45309',
+                shadow: '#451a03',
+                sky: ['#090d16', '#000000'],
+                tex: 'plates',
+                accent: '#fde047'
+            }
+        ];
+
+        const POSTERS = [
+            { title: 'БУНКЕР', sub: 'ВХОД ПО ТОКЕНУ', bg: '#111827', fg: '#818cf8', border: '#4f46e5' },
+            { title: 'КОТИИКИ', sub: 'МЕМЫ БЕЗ СМС', bg: '#fef3c7', fg: '#b45309', border: '#f59e0b' },
+            { title: '7В КЛАСС', sub: 'ВТОРАЯ СМЕНА', bg: '#e0e7ff', fg: '#3730a3', border: '#6366f1' },
+            { title: 'НЕ СПИ', sub: 'АФК = ПАДЕНИЕ', bg: '#fee2e2', fg: '#b91c1c', border: '#ef4444' },
+            { title: 'WI-FI', sub: 'ЛОВИТ НА +500М', bg: '#dcfce7', fg: '#166534', border: '#22c55e' },
+            { title: '404', sub: 'КРЫША НЕ НАЙДЕНА', bg: '#f3e8ff', fg: '#6b21a8', border: '#a855f7' },
+            { title: 'ВАЙБКОД', sub: '1000+ СТРОК КРАСОТЫ', bg: '#dbeafe', fg: '#1e40af', border: '#3b82f6' },
+            { title: 'ГОЛУБИ', sub: 'ПАТРУЛЬ СВЕРХУ', bg: '#f1f5f9', fg: '#1e293b', border: '#64748b' },
+            { title: 'ЭТАЖ ∞', sub: 'ПОЧТИ У ЦЕЛИ', bg: '#fce7f3', fg: '#9d174d', border: '#ec4899' },
+            { title: 'НЛО', sub: 'ЗАМЕЧЕНО В НЕБЕ', bg: '#cffafe', fg: '#155e75', border: '#06b6d4' },
+            { title: 'ТИШЕ', sub: 'СОСЕДИ СНИЗУ', bg: '#ffedd5', fg: '#9a3412', border: '#f97316' },
+            { title: 'РЕКОРД', sub: 'ТАПАЙ БЫСТРЕЕ', bg: '#ecfccb', fg: '#3f6212', border: '#84cc16' }
+        ];
+
+        const STICK_STYLES = [
+            { id: 'classic', label: 'Классика', body: '#ffffff', stroke: '#0f172a', scarf: null },
+            { id: 'scarf_red', label: 'Шарф', body: '#ffffff', stroke: '#0f172a', scarf: '#ef4444' },
+            { id: 'scarf_cyan', label: 'Неон-шарф', body: '#f8fafc', stroke: '#090d16', scarf: '#22d3ee' },
+            { id: 'gold_suit', label: 'Золотой', body: '#fef08a', stroke: '#451a03', scarf: '#f59e0b' }
+        ];
+
+        // =========================================================================
+        // 3. СОСТОЯНИЕ ИГРЫ И СОХРАНЕНИЯ
+        // =========================================================================
+        let bestMeters = Number(localStorage.getItem('wall_climb_best') || 0);
+        bestEl.textContent = bestMeters + ' м';
+
+        let soundEnabled = localStorage.getItem('wall_climb_sound') !== '0';
+        let styleIdx = Number(localStorage.getItem('wall_climb_style') || 0) % STICK_STYLES.length;
+        updateSoundButton();
+
+        let climbPx = 0;
+        let targetClimbPx = 0;
+        let stepCount = 0;
+        let limbPhase = 0;
+        let targetLimbPhase = 0;
+        let squash = 0;
+        let bodyTilt = 0;
+        let shakeTime = 0;
+        let shakeIntensity = 0;
+
+        // АФК / скольжение / падение
+        let idleTime = 0;
+        let mode = 'climb'; // 'climb' | 'sliding' | 'falling'
+        let fallVel = 0;
+        let windStreakTimer = 0;
+
+        // Комбо за быстрые тапы
+        let comboCount = 0;
+        let comboTimer = 0;
+        let lastTapTime = 0;
+
+        // Лёгкий боковой ветер на большой высоте
+        let sideWind = 0;
+        let targetSideWind = 0;
+        let windChangeTimer = 4;
+
+        // Вехи высоты (каждые 100 м)
+        let lastMilestone = 0;
+        let toastTimer = 0;
+
+        // Списки сущностей
+        const particles = [];
+        const flyingObjects = [];
+        const floatingTexts = [];
+        const propsCache = new Map();
+
+        // =========================================================================
+        // 4. ПРОЦЕДУРНЫЙ WEB AUDIO СИНТЕЗАТОР (БЕЗ ВНЕШНИХ ФАЙЛОВ)
+        // =========================================================================
+        let audioCtx = null;
+
+        function ensureAudio() {
+            if (!soundEnabled) return null;
+            try {
+                if (!audioCtx) {
+                    const AudioCtor = window.AudioContext || window.webkitAudioContext;
+                    if (AudioCtor) audioCtx = new AudioCtor();
+                }
+                if (audioCtx && audioCtx.state === 'suspended') {
+                    audioCtx.resume();
+                }
+                return audioCtx;
+            } catch (_) {
+                return null;
+            }
+        }
+
+        function playSound(type, combo = 1) {
+            const ctxAudio = ensureAudio();
+            if (!ctxAudio) return;
+
+            try {
+                const t = ctxAudio.currentTime;
+                const osc = ctxAudio.createOscillator();
+                const gain = ctxAudio.createGain();
+
+                if (type === 'step') {
+                    osc.type = 'triangle';
+                    const pitchBoost = Math.min(combo - 1, 10) * 6;
+                    const parity = (stepCount % 2 === 0) ? 24 : 0;
+                    const freq = 148 + parity + pitchBoost + (Math.random() * 14 - 7);
+                    osc.frequency.setValueAtTime(freq, t);
+                    osc.frequency.exponentialRampToValueAtTime(62, t + 0.065);
+                    gain.gain.setValueAtTime(0.085, t);
+                    gain.gain.exponentialRampToValueAtTime(0.001, t + 0.072);
+                    osc.connect(gain);
+                    gain.connect(ctxAudio.destination);
+                    osc.start(t);
+                    osc.stop(t + 0.075);
+                } else if (type === 'fallStart') {
+                    osc.type = 'sawtooth';
+                    osc.frequency.setValueAtTime(250, t);
+                    osc.frequency.exponentialRampToValueAtTime(68, t + 0.3);
+                    gain.gain.setValueAtTime(0.075, t);
+                    gain.gain.exponentialRampToValueAtTime(0.001, t + 0.32);
+                    osc.connect(gain);
+                    gain.connect(ctxAudio.destination);
+                    osc.start(t);
+                    osc.stop(t + 0.34);
+                } else if (type === 'land') {
+                    osc.type = 'sine';
+                    osc.frequency.setValueAtTime(118, t);
+                    osc.frequency.exponentialRampToValueAtTime(34, t + 0.22);
+                    gain.gain.setValueAtTime(0.16, t);
+                    gain.gain.exponentialRampToValueAtTime(0.001, t + 0.24);
+                    osc.connect(gain);
+                    gain.connect(ctxAudio.destination);
+                    osc.start(t);
+                    osc.stop(t + 0.25);
+                } else if (type === 'milestone') {
+                    osc.type = 'sine';
+                    osc.frequency.setValueAtTime(523.25, t);
+                    osc.frequency.setValueAtTime(659.25, t + 0.08);
+                    osc.frequency.setValueAtTime(783.99, t + 0.16);
+                    gain.gain.setValueAtTime(0.08, t);
+                    gain.gain.exponentialRampToValueAtTime(0.001, t + 0.32);
+                    osc.connect(gain);
+                    gain.connect(ctxAudio.destination);
+                    osc.start(t);
+                    osc.stop(t + 0.34);
+                }
+            } catch (_) {}
+        }
+
+        function updateSoundButton() {
+            btnSound.textContent = soundEnabled ? '🔊 ЗВУК' : '🔇 ТИХО';
+            btnSound.classList.toggle('muted', !soundEnabled);
+        }
+
+        btnSound.addEventListener('pointerdown', (e) => {
+            e.stopPropagation();
+        });
+        btnSound.addEventListener('click', (e) => {
+            e.stopPropagation();
+            soundEnabled = !soundEnabled;
+            localStorage.setItem('wall_climb_sound', soundEnabled ? '1' : '0');
+            updateSoundButton();
+            if (soundEnabled) ensureAudio();
+        });
+
+        btnGear.addEventListener('pointerdown', (e) => {
+            e.stopPropagation();
+        });
+        btnGear.addEventListener('click', (e) => {
+            e.stopPropagation();
+            styleIdx = (styleIdx + 1) % STICK_STYLES.length;
+            localStorage.setItem('wall_climb_style', String(styleIdx));
+            showToast('Стиль: ' + STICK_STYLES[styleIdx].label);
+        });
+
+        // =========================================================================
+        // 5. ВСПОМОГАТЕЛЬНЫЕ МАТЕМАТИЧЕСКИЕ И ЦВЕТОВЫЕ ФУНКЦИИ
+        // =========================================================================
+        function hash2(n) {
+            const x = Math.sin(n * 127.1 + 311.7) * 43758.5453123;
+            return x - Math.floor(x);
+        }
+
+        function smoothstep(edge0, edge1, x) {
+            const t = Math.max(0, Math.min(1, (x - edge0) / (edge1 - edge0)));
+            return t * t * (3 - 2 * t);
+        }
+
+        function hexToRgb(hex) {
+            const clean = hex.replace('#', '');
+            const num = parseInt(clean, 16);
+            return {
+                r: (num >> 16) & 255,
+                g: (num >> 8) & 255,
+                b: num & 255
+            };
+        }
+
+        function lerpColor(hexA, hexB, t) {
+            const c = Math.max(0, Math.min(1, t));
+            const a = hexToRgb(hexA);
+            const b = hexToRgb(hexB);
+            const r = Math.round(a.r + (b.r - a.r) * c);
+            const g = Math.round(a.g + (b.g - a.g) * c);
+            const bl = Math.round(a.b + (b.b - a.b) * c);
+            return `rgb(${r}, ${g}, ${bl})`;
+        }
+
+        function getWallRect() {
+            const wallW = Math.min(310, Math.max(192, W * 0.56));
+            const wallX = (W - wallW) * 0.5;
+            return { x: wallX, w: wallW };
+        }
+
+        function showToast(text) {
+            toastEl.textContent = text;
+            toastEl.classList.add('visible');
+            toastTimer = 1.8;
+        }
+
+        // =========================================================================
+        // 6. ЧАСТИЦЫ, КРОШКИ, ИСКРЫ И ВСПЛЫВАЮЩИЕ ПОДСКАЗКИ
+        // =========================================================================
+        function spawnDust(x, y, color, count = 7, spreadVx = 105, baseVy = 25) {
+            for (let i = 0; i < count; i++) {
+                particles.push({
+                    kind: 'dust',
+                    x,
+                    y,
+                    vx: (Math.random() - 0.5) * spreadVx + sideWind * 0.25,
+                    vy: baseVy + Math.random() * 85,
+                    size: 2.2 + Math.random() * 3.6,
+                    rot: Math.random() * Math.PI * 2,
+                    vRot: (Math.random() - 0.5) * 8,
+                    life: 1,
+                    decay: 1.8 + Math.random() * 0.9,
+                    color
+                });
+            }
+        }
+
+        function spawnSparks(x, y, count = 8) {
+            for (let i = 0; i < count; i++) {
+                const angle = -Math.PI * Math.random();
+                const speed = 55 + Math.random() * 125;
+                particles.push({
+                    kind: 'spark',
+                    x,
+                    y,
+                    vx: Math.cos(angle) * speed,
+                    vy: Math.sin(angle) * speed - 20,
+                    size: 2.5 + Math.random() * 2,
+                    life: 1,
+                    decay: 2.6,
+                    color: i % 2 === 0 ? '#fde047' : '#fb923c'
+                });
+            }
+        }
+
+        function spawnFloatingText(x, y, text, color = '#ffffff') {
+            floatingTexts.push({
+                x,
+                y,
+                vy: -46,
+                text,
+                color,
+                life: 1
+            });
+        }
+
+        // =========================================================================
+        // 7. УПРАВЛЕНИЕ И ЛОГИКА ПОДЪЁМА (С БЛОКИРОВКОЙ ПРИ ПАДЕНИИ)
+        // =========================================================================
+        function handleClimbAction() {
+            // Строго запрещаем любые перехваты во время свободного падения
+            if (mode === 'falling') {
+                return;
+            }
+
+            if (hintEl.style.opacity !== '0') {
+                hintEl.style.opacity = '0';
+            }
+
+            const nowMs = performance.now();
+            const dtTap = (nowMs - lastTapTime) / 1000;
+            lastTapTime = nowMs;
+
+            if (dtTap > 0 && dtTap < 0.26) {
+                comboCount = Math.min(comboCount + 1, 15);
+            } else {
+                comboCount = 1;
+            }
+            comboTimer = 0.65;
+
+            const wasSliding = mode === 'sliding';
+            idleTime = 0;
+            mode = 'climb';
+            fallVel = 0;
+
+            stepCount++;
+            const bonusStep = comboCount >= 5 ? 3 : 0;
+            const baseGain = wasSliding ? 21 : 26;
+            targetClimbPx += baseGain + bonusStep;
+
+            targetLimbPhase = stepCount;
+            squash = 1;
+            bodyTilt = (stepCount % 2 === 0 ? 1 : -1) * 0.065;
+
+            const wall = getWallRect();
+            const isLeft = stepCount % 2 === 1;
+            const handX = wall.x + wall.w * (isLeft ? 0.33 : 0.67);
+            const handY = H * 0.62 - 36;
+            const metersApprox = Math.max(0, Math.floor(targetClimbPx / PIXELS_PER_METER));
+            const zoneIdx = Math.floor(metersApprox / ZONE_METERS) % ZONES.length;
+
+            spawnDust(handX, handY, ZONES[zoneIdx].mortar, wasSliding ? 11 : 7);
+
+            if (wasSliding) {
+                spawnSparks(wall.x + wall.w * 0.5, H * 0.62 + 24, 9);
+                spawnFloatingText(wall.x + wall.w * 0.5, H * 0.62 - 58, 'УЦЕПИЛСЯ!', '#fbbf24');
+            } else if (comboCount === 6 || comboCount === 12) {
+                spawnFloatingText(handX, handY - 14, `РЫВОК x${comboCount}!`, '#c7d2fe');
+            }
+
+            playSound('step', comboCount);
+        }
+
+        window.addEventListener('pointerdown', (e) => {
+            if (e.target && e.target.closest && e.target.closest('.hud-controls')) return;
+            e.preventDefault();
+            handleClimbAction();
+        });
+
+        window.addEventListener('keydown', (e) => {
+            if (e.code === 'Space' || e.code === 'ArrowUp' || e.code === 'KeyW') {
+                e.preventDefault();
+                if (!e.repeat) handleClimbAction();
+            }
+        });
+
+        // =========================================================================
+        // 8. ГЕНЕРАЦИЯ ДЕТАЛЕЙ БАШНИ (ПЛАКАТЫ РЕЖЕ, БОЛЬШЕ РАЗНООБРАЗИЯ)
+        // =========================================================================
+        function getChunkProps(chunkIdx) {
+            if (propsCache.has(chunkIdx)) return propsCache.get(chunkIdx);
+
+            const r1 = hash2(chunkIdx * 13 + 1);
+            const r2 = hash2(chunkIdx * 13 + 2);
+            const r3 = hash2(chunkIdx * 13 + 3);
+            const r4 = hash2(chunkIdx * 13 + 4);
+            const r5 = hash2(chunkIdx * 13 + 5);
+            const items = [];
+
+            // Плакаты появляются реже (примерно в ~22% чанков после старта)
+            if (chunkIdx > 1 && r1 > 0.78) {
+                const poster = POSTERS[Math.floor(r2 * POSTERS.length)];
+                items.push({
+                    kind: 'poster',
+                    rx: 0.22 + r3 * 0.34,
+                    ry: 58 + r4 * 115,
+                    rot: (r5 - 0.5) * 0.14,
+                    poster
+                });
+            }
+
+            // Вертикальная труба или кабель вдоль края стены
+            if (chunkIdx > 0 && r2 < 0.34) {
+                items.push({
+                    kind: 'pipe',
+                    side: r3 > 0.5 ? 'left' : 'right',
+                    hasClamp: r4 > 0.45
+                });
+            }
+
+            // Окна (светящиеся и тёмные)
+            if (chunkIdx > 0 && r3 > 0.62) {
+                items.push({
+                    kind: 'window',
+                    rx: 0.26 + r4 * 0.48,
+                    ry: 65 + r5 * 95,
+                    lit: r1 > 0.48,
+                    panes: r2 > 0.5 ? 2 : 1
+                });
+            }
+
+            // Вентиляционная решётка
+            if (chunkIdx > 1 && r4 > 0.74) {
+                items.push({
+                    kind: 'vent',
+                    rx: 0.28 + r2 * 0.44,
+                    ry: 40 + r3 * 130
+                });
+            }
+
+            // Трещины на стене
+            if (chunkIdx > 1 && r5 > 0.56) {
+                items.push({
+                    kind: 'crack',
+                    rx: 0.18 + r1 * 0.64,
+                    ry: 35 + r2 * 155,
+                    branches: r3 > 0.5 ? 2 : 1
+                });
+            }
+
+            // Отметки высоты каждые ~20 метров
+            if (chunkIdx > 0 && chunkIdx % 3 === 0) {
+                items.push({
+                    kind: 'mark',
+                    meters: Math.round((chunkIdx * CHUNK_H) / PIXELS_PER_METER)
+                });
+            }
+
+            propsCache.set(chunkIdx, items);
+            return items;
+        }
+
+        // =========================================================================
+        // 9. ПЛАВНЫЙ ПЕРЕХОД ЗОН, ЦВЕТОВ И ТЕКСТУР БАШНИ
+        // =========================================================================
+        function getBlendedZoneState(meters) {
+            const zonePos = meters / ZONE_METERS;
+            const idxA = Math.floor(zonePos) % ZONES.length;
+            const idxB = (idxA + 1) % ZONES.length;
+            const frac = zonePos - Math.floor(zonePos);
+
+            // Последние 24% каждой зоны — плавный переход в следующую зону
+            const rawBlend = smoothstep(0.76, 1.0, frac);
+
+            const A = ZONES[idxA];
+            const B = ZONES[idxB];
+
+            return {
+                idxA,
+                idxB,
+                zoneA: A,
+                zoneB: B,
+                blend: rawBlend,
+                name: rawBlend > 0.52 ? B.name : A.name,
+                wall: lerpColor(A.wall, B.wall, rawBlend),
+                mortar: lerpColor(A.mortar, B.mortar, rawBlend),
+                highlight: lerpColor(A.highlight, B.highlight, rawBlend),
+                shadow: lerpColor(A.shadow, B.shadow, rawBlend),
+                sky0: lerpColor(A.sky[0], B.sky[0], rawBlend),
+                sky1: lerpColor(A.sky[1], B.sky[1], rawBlend),
+                accent: lerpColor(A.accent, B.accent, rawBlend)
+            };
+        }
+
+        function drawBackground(meters, bZone, timeSec) {
+            const grad = ctx.createLinearGradient(0, 0, 0, H);
+            grad.addColorStop(0, bZone.sky1);
+            grad.addColorStop(1, bZone.sky0);
+            ctx.fillStyle = grad;
+            ctx.fillRect(0, 0, W, H);
+
+            // Мягкое свечение на горизонте
+            const glowGrad = ctx.createRadialGradient(W * 0.5, H * 0.85, 20, W * 0.5, H * 0.85, Math.max(W, H) * 0.75);
+            glowGrad.addColorStop(0, 'rgba(255, 255, 255, 0.05)');
+            glowGrad.addColorStop(1, 'rgba(0, 0, 0, 0)');
+            ctx.fillStyle = glowGrad;
+            ctx.fillRect(0, 0, W, H);
+
+            // Звёзды при подъёме выше 420 м
+            if (meters > 420) {
+                const starAlpha = Math.min(1, (meters - 420) / 220);
+                for (let i = 0; i < 60; i++) {
+                    const sx = hash2(i * 19 + 3) * W;
+                    const sy = (((hash2(i * 29 + 7) * H + climbPx * 0.035) % H) + H) % H;
+                    const twinkle = 0.55 + 0.45 * Math.sin(timeSec * 3.2 + i * 1.7);
+                    const sz = (i % 3 === 0) ? 2.2 : 1.4;
+                    ctx.fillStyle = `rgba(255, 255, 255, ${(0.78 * starAlpha * twinkle).toFixed(3)})`;
+                    ctx.fillRect(sx, sy, sz, sz);
+                }
+            }
+
+            // Облака в средних слоях (100–760 м)
+            if (meters > 100 && meters < 780) {
+                const cloudFade = Math.min(1, (meters - 100) / 80) * Math.min(1, (780 - meters) / 120);
+                ctx.fillStyle = `rgba(255, 255, 255, ${(0.055 * cloudFade).toFixed(4)})`;
+                for (let i = 0; i < 7; i++) {
+                    const spanW = W + 240;
+                    const drift = timeSec * (11 + i * 2.5) + sideWind * 0.15;
+                    const cx = ((((hash2(i * 31 + 5) * spanW + drift) % spanW) + spanW) % spanW) - 120;
+                    const cy = (((hash2(i * 37 + 9) * H + climbPx * 0.16) % H) + H) % H;
+                    const rx = 68 + i * 13;
+                    const ry = 20 + i * 3;
+
+                    ctx.beginPath();
+                    ctx.ellipse(cx, cy, rx, ry, 0, 0, Math.PI * 2);
+                    ctx.ellipse(cx - rx * 0.35, cy + 4, rx * 0.65, ry * 0.75, 0, 0, Math.PI * 2);
+                    ctx.ellipse(cx + rx * 0.35, cy + 3, rx * 0.6, ry * 0.7, 0, 0, Math.PI * 2);
+                    ctx.fill();
+                }
+            }
+        }
+
+        function drawTextureLayer(wall, tex, mortarColor, yStart, yEnd, alpha = 1) {
+            if (alpha <= 0.01 || yEnd <= yStart) return;
+
+            ctx.save();
+            ctx.beginPath();
+            ctx.rect(wall.x, yStart, wall.w, yEnd - yStart);
+            ctx.clip();
+            ctx.globalAlpha = alpha;
+            ctx.strokeStyle = mortarColor;
+            ctx.lineWidth = 2;
+
+            if (tex === 'brick') {
+                const rowH = 26;
+                const brickW = 54;
+                const offsetY = ((climbPx % rowH) + rowH) % rowH;
+                const firstRow = Math.floor(climbPx / rowH);
+                ctx.beginPath();
+                for (let y = offsetY - rowH, r = 0; y < H + rowH; y += rowH, r++) {
+                    ctx.moveTo(wall.x, y);
+                    ctx.lineTo(wall.x + wall.w, y);
+                    const shift = ((firstRow - r) & 1) ? brickW * 0.5 : 0;
+                    for (let x = wall.x + shift; x < wall.x + wall.w; x += brickW) {
+                        ctx.moveTo(x, y);
+                        ctx.lineTo(x, y + rowH);
+                    }
+                }
+                ctx.stroke();
+            } else if (tex === 'herringbone') {
+                const step = 32;
+                const offsetY = ((climbPx % step) + step) % step;
+                ctx.beginPath();
+                for (let y = offsetY - step; y < H + step; y += step) {
+                    ctx.moveTo(wall.x, y);
+                    ctx.lineTo(wall.x + wall.w, y);
+                    for (let x = wall.x; x < wall.x + wall.w; x += step) {
+                        ctx.moveTo(x, y);
+                        ctx.lineTo(x + step * 0.5, y + step);
+                        ctx.moveTo(x + step, y);
+                        ctx.lineTo(x + step * 0.5, y + step);
+                    }
+                }
+                ctx.stroke();
+            } else if (tex === 'concrete' || tex === 'plates') {
+                const stepY = tex === 'plates' ? 78 : 118;
+                const offsetY = ((climbPx % stepY) + stepY) % stepY;
+                ctx.beginPath();
+                for (let y = offsetY - stepY; y < H + stepY; y += stepY) {
+                    ctx.moveTo(wall.x, y);
+                    ctx.lineTo(wall.x + wall.w, y);
+                    ctx.moveTo(wall.x + wall.w * 0.5, y);
+                    ctx.lineTo(wall.x + wall.w * 0.5, y + stepY);
+                }
+                ctx.stroke();
+            } else if (tex === 'glass') {
+                const stepY = 68;
+                const offsetY = ((climbPx % stepY) + stepY) % stepY;
+                for (let y = offsetY - stepY; y < H + stepY; y += stepY) {
+                    ctx.fillStyle = 'rgba(255, 255, 255, 0.11)';
+                    ctx.fillRect(wall.x + 12, y + 7, wall.w - 24, stepY - 14);
+                    ctx.strokeRect(wall.x + 12, y + 7, wall.w - 24, stepY - 14);
+                }
+            } else if (tex === 'marble') {
+                const stepY = 92;
+                const offsetY = ((climbPx % stepY) + stepY) % stepY;
+                ctx.beginPath();
+                for (let y = offsetY - stepY; y < H + stepY; y += stepY) {
+                    ctx.moveTo(wall.x, y);
+                    ctx.bezierCurveTo(
+                        wall.x + wall.w * 0.3, y + 20,
+                        wall.x + wall.w * 0.7, y - 20,
+                        wall.x + wall.w, y
+                    );
+                }
+                ctx.stroke();
+            } else if (tex === 'hex') {
+                const stepY = 62;
+                const offsetY = ((climbPx % stepY) + stepY) % stepY;
+                ctx.beginPath();
+                for (let y = offsetY - stepY; y < H + stepY; y += stepY) {
+                    ctx.moveTo(wall.x, y);
+                    ctx.lineTo(wall.x + wall.w * 0.25, y + stepY * 0.5);
+                    ctx.lineTo(wall.x + wall.w * 0.75, y + stepY * 0.5);
+                    ctx.lineTo(wall.x + wall.w, y);
+                }
+                ctx.stroke();
+            } else if (tex === 'grid_neon') {
+                const stepY = 56;
+                const offsetY = ((climbPx % stepY) + stepY) % stepY;
+                ctx.beginPath();
+                for (let y = offsetY - stepY; y < H + stepY; y += stepY) {
+                    ctx.moveTo(wall.x, y);
+                    ctx.lineTo(wall.x + wall.w, y);
+                }
+                for (let x = wall.x + 48; x < wall.x + wall.w; x += 48) {
+                    ctx.moveTo(x, 0);
+                    ctx.lineTo(x, H);
+                }
+                ctx.stroke();
+            }
+
+            ctx.restore();
+        }
+
+        function drawWall(wall, bZone) {
+            // Тень от башни на фон
+            ctx.fillStyle = 'rgba(0, 0, 0, 0.38)';
+            ctx.fillRect(wall.x - 12, 0, wall.w + 24, H);
+
+            // Базовый цвет башни
+            ctx.fillStyle = bZone.wall;
+            ctx.fillRect(wall.x, 0, wall.w, H);
+
+            if (bZone.blend <= 0.01) {
+                drawTextureLayer(wall, bZone.zoneA.tex, bZone.mortar, 0, H, 1);
+            } else {
+                // Фронт смены текстуры плавно идёт сверху вниз по экрану
+                const frontY = (1 - bZone.blend) * H;
+                const featherHalf = 75;
+
+                drawTextureLayer(wall, bZone.zoneB.tex, bZone.mortar, 0, frontY, 1);
+                drawTextureLayer(wall, bZone.zoneA.tex, bZone.mortar, frontY, H, 1);
+
+                const bandTop = Math.max(0, frontY - featherHalf);
+                const bandBot = Math.min(H, frontY + featherHalf);
+                if (bandBot > bandTop) {
+                    drawTextureLayer(wall, bZone.zoneA.tex, bZone.mortar, bandTop, bandBot, 0.55);
+                    drawTextureLayer(wall, bZone.zoneB.tex, bZone.mortar, bandTop, bandBot, 0.55);
+                }
+            }
+
+            // Объёмные боковые кромки башни
+            ctx.fillStyle = 'rgba(255, 255, 255, 0.13)';
+            ctx.fillRect(wall.x, 0, 5, H);
+            ctx.fillStyle = 'rgba(0, 0, 0, 0.32)';
+            ctx.fillRect(wall.x + wall.w - 6, 0, 6, H);
+
+            // Декор по чанкам
+            const minChunk = Math.floor((climbPx - H) / CHUNK_H);
+            const maxChunk = Math.floor((climbPx + H) / CHUNK_H);
+
+            for (let c = minChunk; c <= maxChunk; c++) {
+                if (c < 0) continue;
+                const chunkScreenTop = H * 0.62 - (c * CHUNK_H - climbPx);
+                const props = getChunkProps(c);
+
+                for (const p of props) {
+                    if (p.kind === 'poster') {
+                        const px = wall.x + wall.w * p.rx;
+                        const py = chunkScreenTop - p.ry;
+                        ctx.save();
+                        ctx.translate(px, py);
+                        ctx.rotate(p.rot);
+
+                        ctx.fillStyle = 'rgba(0, 0, 0, 0.35)';
+                        ctx.fillRect(-36, -24, 76, 52);
+
+                        ctx.fillStyle = p.poster.bg;
+                        ctx.fillRect(-38, -26, 76, 52);
+
+                        ctx.strokeStyle = p.poster.border;
+                        ctx.lineWidth = 2;
+                        ctx.strokeRect(-38, -26, 76, 52);
+
+                        ctx.fillStyle = p.poster.fg;
+                        ctx.font = '900 11px sans-serif';
+                        ctx.textAlign = 'center';
+                        ctx.fillText(p.poster.title, 0, -4);
+
+                        ctx.fillStyle = '#475569';
+                        ctx.font = '700 7px sans-serif';
+                        ctx.fillText(p.poster.sub, 0, 12);
+                        ctx.restore();
+                    } else if (p.kind === 'pipe') {
+                        const pipeX = p.side === 'left' ? wall.x + 14 : wall.x + wall.w - 22;
+                        ctx.fillStyle = 'rgba(15, 23, 42, 0.48)';
+                        ctx.fillRect(pipeX, chunkScreenTop - CHUNK_H, 8, CHUNK_H);
+                        ctx.fillStyle = 'rgba(255, 255, 255, 0.14)';
+                        ctx.fillRect(pipeX + 1, chunkScreenTop - CHUNK_H, 2, CHUNK_H);
+                        if (p.hasClamp) {
+                            ctx.fillStyle = 'rgba(15, 23, 42, 0.72)';
+                            ctx.fillRect(pipeX - 2, chunkScreenTop - CHUNK_H * 0.5, 12, 5);
+                        }
+                    } else if (p.kind === 'window') {
+                        const wx = wall.x + wall.w * p.rx;
+                        const wy = chunkScreenTop - p.ry;
+                        ctx.fillStyle = p.lit ? 'rgba(254, 240, 138, 0.34)' : 'rgba(15, 23, 42, 0.48)';
+                        ctx.fillRect(wx - 15, wy - 19, 30, 38);
+                        ctx.strokeStyle = 'rgba(255, 255, 255, 0.25)';
+                        ctx.lineWidth = 1.5;
+                        ctx.strokeRect(wx - 15, wy - 19, 30, 38);
+                        if (p.panes === 2) {
+                            ctx.beginPath();
+                            ctx.moveTo(wx, wy - 19);
+                            ctx.lineTo(wx, wy + 19);
+                            ctx.stroke();
+                        }
+                    } else if (p.kind === 'vent') {
+                        const vx = wall.x + wall.w * p.rx;
+                        const vy = chunkScreenTop - p.ry;
+                        ctx.fillStyle = 'rgba(15, 23, 42, 0.45)';
+                        ctx.fillRect(vx - 16, vy - 11, 32, 22);
+                        ctx.strokeStyle = 'rgba(255, 255, 255, 0.2)';
+                        ctx.lineWidth = 1.4;
+                        for (let ly = vy - 6; ly <= vy + 6; ly += 4) {
+                            ctx.beginPath();
+                            ctx.moveTo(vx - 12, ly);
+                            ctx.lineTo(vx + 12, ly);
+                            ctx.stroke();
+                        }
+                    } else if (p.kind === 'crack') {
+                        const cx = wall.x + wall.w * p.rx;
+                        const cy = chunkScreenTop - p.ry;
+                        ctx.strokeStyle = 'rgba(0, 0, 0, 0.38)';
+                        ctx.lineWidth = 2;
+                        ctx.beginPath();
+                        ctx.moveTo(cx, cy);
+                        ctx.lineTo(cx + 10, cy + 14);
+                        ctx.lineTo(cx - 5, cy + 28);
+                        ctx.lineTo(cx + 8, cy + 44);
+                        if (p.branches === 2) {
+                            ctx.moveTo(cx + 10, cy + 14);
+                            ctx.lineTo(cx + 22, cy + 22);
+                        }
+                        ctx.stroke();
+                    } else if (p.kind === 'mark') {
+                        const my = chunkScreenTop;
+                        ctx.fillStyle = 'rgba(255, 255, 255, 0.24)';
+                        ctx.fillRect(wall.x + 8, my - 1, 22, 2);
+                        ctx.font = '700 10px monospace';
+                        ctx.textAlign = 'left';
+                        ctx.fillText(p.meters + 'm', wall.x + 34, my + 3);
+                    }
+                }
+            }
+
+            // Земля на старте (0 м)
+            const groundY = H * 0.62 + 54 + climbPx;
+            if (groundY < H + 50) {
+                ctx.fillStyle = '#14532d';
+                ctx.fillRect(0, groundY, W, H - groundY + 50);
+                ctx.fillStyle = '#22c55e';
+                ctx.fillRect(0, groundY, W, 7);
+            }
+        }
+
+        // =========================================================================
+        // 10. МИНИМАЛИСТИЧНЫЙ ЧЕЛОВЕЧЕК: КРУЖОК, ОВАЛ, 4 ПАЛОЧКИ + 2 СТУПНИ
+        // =========================================================================
+        function drawClimber(wall, timeSec) {
+            const st = STICK_STYLES[styleIdx];
+            const windOffset = Math.max(-18, Math.min(18, sideWind * 0.14));
+            const cx = wall.x + wall.w * 0.5 + windOffset;
+            const cy = H * 0.62 - squash * 5.5;
+
+            const swing = Math.sin(limbPhase * Math.PI);
+            const leftReach = (mode === 'falling') ? -7 : swing * 15;
+            const rightReach = (mode === 'falling') ? -7 : -swing * 15;
+
+            ctx.save();
+            ctx.translate(cx, cy);
+            ctx.rotate(bodyTilt + (mode === 'falling' ? Math.sin(timeSec * 24) * 0.05 : 0));
+            ctx.lineCap = 'round';
+            ctx.lineJoin = 'round';
+
+            // Тень человечка на стене
+            ctx.strokeStyle = 'rgba(0, 0, 0, 0.28)';
+            ctx.fillStyle = 'rgba(0, 0, 0, 0.28)';
+            renderStickParts(5, 5, leftReach, rightReach, true, st, timeSec);
+
+            // Основной человечек
+            const fillCol = (mode === 'falling') ? '#fca5a5' : st.body;
+            renderStickParts(0, 0, leftReach, rightReach, false, { ...st, body: fillCol }, timeSec);
+
+            ctx.restore();
+        }
+
+        function renderStickParts(ox, oy, leftReach, rightReach, isShadow, st, timeSec) {
+            const shoulderY = oy - 12;
+            const hipY = oy + 16;
+
+            // 1. Две палочки-руки
+            ctx.strokeStyle = isShadow ? 'rgba(0,0,0,0.28)' : st.body;
+            ctx.lineWidth = 4.5;
+            ctx.beginPath();
+            ctx.moveTo(ox - 8, shoulderY);
+            ctx.lineTo(ox - 21, shoulderY - 22 - leftReach);
+            ctx.moveTo(ox + 8, shoulderY);
+            ctx.lineTo(ox + 21, shoulderY - 22 - rightReach);
+            ctx.stroke();
+
+            // 2. Две палочки-ноги + две палочки-ступни
+            const leftFootX = ox - 15;
+            const leftFootY = hipY + 24 - rightReach * 0.85;
+            const rightFootX = ox + 15;
+            const rightFootY = hipY + 24 - leftReach * 0.85;
+
+            ctx.beginPath();
+            // Левая нога + ступня влево
+            ctx.moveTo(ox - 6, hipY);
+            ctx.lineTo(leftFootX, leftFootY);
+            ctx.lineTo(leftFootX - 8, leftFootY);
+            // Правая нога + ступня вправо
+            ctx.moveTo(ox + 6, hipY);
+            ctx.lineTo(rightFootX, rightFootY);
+            ctx.lineTo(rightFootX + 8, rightFootY);
+            ctx.stroke();
+
+            // Необязательный шарф для выбранного стиля
+            if (!isShadow && st.scarf) {
+                const wave = Math.sin(timeSec * 14) * 5 + (mode === 'falling' ? 10 : 0);
+                ctx.strokeStyle = st.scarf;
+                ctx.lineWidth = 4;
+                ctx.beginPath();
+                ctx.moveTo(ox, shoulderY - 3);
+                ctx.quadraticCurveTo(ox + 12, shoulderY + 2, ox + 20, shoulderY + 8 + wave);
+                ctx.stroke();
+            }
+
+            // 3. Тело — овал
+            ctx.fillStyle = isShadow ? 'rgba(0,0,0,0.28)' : st.body;
+            ctx.beginPath();
+            ctx.ellipse(ox, oy + 2, 10, 17, 0, 0, Math.PI * 2);
+            ctx.fill();
+            if (!isShadow) {
+                ctx.lineWidth = 2;
+                ctx.strokeStyle = st.stroke;
+                ctx.stroke();
+            }
+
+            // 4. Голова — кружок
+            ctx.beginPath();
+            ctx.arc(ox, oy - 25, 9.5, 0, Math.PI * 2);
+            ctx.fill();
+            if (!isShadow) {
+                ctx.lineWidth = 2;
+                ctx.strokeStyle = st.stroke;
+                ctx.stroke();
+            }
+        }
+
+        // =========================================================================
+        // 11. ПТИЦЫ, САМОЛЁТИКИ И НЛО (ПОЗАДИ И ПЕРЕД БАШНЕЙ)
+        // =========================================================================
+        function spawnFlyingObject(meters) {
+            const fromLeft = Math.random() > 0.5;
+            const roll = Math.random();
+            const isUfo = meters > 480 && roll > 0.64;
+            const isPlane = !isUfo && roll > 0.78;
+
+            flyingObjects.push({
+                x: fromLeft ? -48 : W + 48,
+                y: 65 + Math.random() * (H * 0.65),
+                vx: (fromLeft ? 1 : -1) * (68 + Math.random() * 88),
+                flap: Math.random() * Math.PI * 2,
+                isUfo,
+                isPlane,
+                inFront: Math.random() < 0.45 // ~45% летают перед стеной поверх человечка
+            });
+        }
+
+        function updateFlyingObjects(dt, meters) {
+            if (Math.random() < dt * 0.65 && flyingObjects.length < 8) {
+                spawnFlyingObject(meters);
+            }
+
+            for (let i = flyingObjects.length - 1; i >= 0; i--) {
+                const obj = flyingObjects[i];
+                obj.x += (obj.vx + sideWind * 0.25) * dt;
+                obj.y += Math.sin(obj.flap * 0.45) * 15 * dt;
+                obj.flap += dt * 12.5;
+
+                if (obj.x < -90 || obj.x > W + 90) {
+                    flyingObjects.splice(i, 1);
+                }
+            }
+        }
+
+        function drawFlyingLayer(inFront) {
+            for (let i = 0; i < flyingObjects.length; i++) {
+                const obj = flyingObjects[i];
+                if (obj.inFront !== inFront) continue;
+
+                ctx.save();
+                if (obj.isUfo) {
+                    ctx.fillStyle = '#38bdf8';
+                    ctx.beginPath();
+                    ctx.ellipse(obj.x, obj.y - 3, 7.5, 5.5, 0, Math.PI, 0);
+                    ctx.fill();
+
+                    ctx.fillStyle = '#cbd5e1';
+                    ctx.beginPath();
+                    ctx.ellipse(obj.x, obj.y, 17, 4.8, 0, 0, Math.PI * 2);
+                    ctx.fill();
+
+                    ctx.fillStyle = '#fde047';
+                    ctx.fillRect(obj.x - 8, obj.y - 0.5, 2.5, 2);
+                    ctx.fillRect(obj.x - 1, obj.y - 0.5, 2.5, 2);
+                    ctx.fillRect(obj.x + 6, obj.y - 0.5, 2.5, 2);
+                } else if (obj.isPlane) {
+                    const dir = obj.vx >= 0 ? 1 : -1;
+                    ctx.translate(obj.x, obj.y);
+                    ctx.scale(dir, 1);
+                    ctx.fillStyle = inFront ? '#ffffff' : 'rgba(248, 250, 252, 0.8)';
+                    ctx.beginPath();
+                    ctx.moveTo(13, 0);
+                    ctx.lineTo(-10, -6.5);
+                    ctx.lineTo(-6, 0);
+                    ctx.lineTo(-10, 6.5);
+                    ctx.closePath();
+                    ctx.fill();
+                } else {
+                    const wing = Math.sin(obj.flap) * 6;
+                    ctx.strokeStyle = inFront ? '#ffffff' : 'rgba(255, 255, 255, 0.72)';
+                    ctx.lineWidth = inFront ? 2.5 : 2;
+                    ctx.beginPath();
+                    ctx.moveTo(obj.x - 10, obj.y + wing);
+                    ctx.quadraticCurveTo(obj.x - 4, obj.y - 4.5, obj.x, obj.y);
+                    ctx.quadraticCurveTo(obj.x + 4, obj.y - 4.5, obj.x + 10, obj.y + wing);
+                    ctx.stroke();
+                }
+                ctx.restore();
+            }
+        }
+
+        // =========================================================================
+        // 12. ОБНОВЛЕНИЕ ЧАСТИЦ И ВСПЛЫВАЮЩИХ НАДПИСЕЙ
+        // =========================================================================
+        function updateAndDrawParticles(dt) {
+            for (let i = particles.length - 1; i >= 0; i--) {
+                const p = particles[i];
+                p.x += p.vx * dt;
+                p.y += p.vy * dt;
+                if (p.kind === 'dust' || p.kind === 'spark') {
+                    p.vy += 260 * dt;
+                }
+                if (p.rot !== undefined) {
+                    p.rot += p.vRot * dt;
+                }
+                p.life -= p.decay * dt;
+
+                if (p.life <= 0) {
+                    particles.splice(i, 1);
+                    continue;
+                }
+
+                ctx.save();
+                ctx.globalAlpha = Math.max(0, Math.min(1, p.life));
+
+                if (p.kind === 'wind') {
+                    ctx.strokeStyle = p.color;
+                    ctx.lineWidth = 1.6;
+                    ctx.beginPath();
+                    ctx.moveTo(p.x, p.y);
+                    ctx.lineTo(p.x + (p.vx || 0) * 0.03, p.y + p.len);
+                    ctx.stroke();
+                } else {
+                    ctx.translate(p.x, p.y);
+                    if (p.rot) ctx.rotate(p.rot);
+                    ctx.fillStyle = p.color;
+                    ctx.fillRect(-p.size * 0.5, -p.size * 0.5, p.size, p.size);
+                }
+                ctx.restore();
+            }
+
+            for (let i = floatingTexts.length - 1; i >= 0; i--) {
+                const ft = floatingTexts[i];
+                ft.y += ft.vy * dt;
+                ft.life -= 1.35 * dt;
+                if (ft.life <= 0) {
+                    floatingTexts.splice(i, 1);
+                    continue;
+                }
+                ctx.save();
+                ctx.globalAlpha = Math.max(0, ft.life);
+                ctx.font = '900 12px sans-serif';
+                ctx.textAlign = 'center';
+                ctx.fillStyle = 'rgba(0, 0, 0, 0.55)';
+                ctx.fillText(ft.text, ft.x + 1, ft.y + 1);
+                ctx.fillStyle = ft.color;
+                ctx.fillText(ft.text, ft.x, ft.y);
+                ctx.restore();
+            }
+        }
+
+        // =========================================================================
+        // 13. ГЛАВНЫЙ ЦИКЛ СИМУЛЯЦИИ И РЕНДЕРА
+        // =========================================================================
+        let lastFrameTime = performance.now();
+
+        function frame(now) {
+            const dt = Math.min(0.05, Math.max(0.001, (now - lastFrameTime) / 1000));
+            lastFrameTime = now;
+            const timeSec = now * 0.001;
+
+            // Таймер тоста вех
+            if (toastTimer > 0) {
+                toastTimer -= dt;
+                if (toastTimer <= 0) toastEl.classList.remove('visible');
+            }
+
+            // Комбо таймер
+            if (comboTimer > 0) {
+                comboTimer -= dt;
+                if (comboTimer <= 0) comboCount = 0;
+            }
+
+            // Логика АФК: скольжение вниз -> срыв в быстрое падение (без возможности тапать)
+            if (targetClimbPx > 0) {
+                idleTime += dt;
+
+                if (idleTime >= AFK_FALL_DELAY) {
+                    if (mode !== 'falling') {
+                        mode = 'falling';
+                        fallVel = Math.max(fallVel, 165);
+                        comboCount = 0;
+                        playSound('fallStart');
+                        const wall = getWallRect();
+                        spawnFloatingText(wall.x + wall.w * 0.5, H * 0.62 - 64, 'СОРВАЛСЯ!', '#f87171');
+                    }
+                    fallVel += FALL_GRAVITY_PX * dt;
+                    targetClimbPx -= fallVel * dt;
+                } else if (idleTime >= AFK_SLIDE_DELAY) {
+                    mode = 'sliding';
+                    targetClimbPx -= SLIDE_SPEED_PX * dt;
+                    if (Math.random() < dt * 16) {
+                        const wall = getWallRect();
+                        const metersNow = Math.max(0, Math.floor(climbPx / PIXELS_PER_METER));
+                        const zNow = ZONES[Math.floor(metersNow / ZONE_METERS) % ZONES.length];
+                        spawnDust(wall.x + wall.w * 0.5 + (Math.random() - 0.5) * 24, H * 0.62 + 26, zNow.mortar, 1, 50, -18);
+                    }
+                } else {
+                    mode = 'climb';
+                    fallVel = 0;
+                }
+            } else {
+                idleTime = 0;
+                mode = 'climb';
+                fallVel = 0;
+            }
+
+            // Приземление на 0 м
+            if (targetClimbPx <= 0) {
+                if (mode === 'falling' && climbPx > 24) {
+                    shakeTime = 0.28;
+                    shakeIntensity = 24;
+                    const wall = getWallRect();
+                    spawnDust(wall.x + wall.w * 0.5, H * 0.62 + 48, '#86efac', 16, 170, -45);
+                    spawnFloatingText(wall.x + wall.w * 0.5, H * 0.62 - 48, 'ПРИЗЕМЛИЛСЯ', '#86efac');
+                    playSound('land');
+                }
+                targetClimbPx = 0;
+                fallVel = 0;
+                idleTime = 0;
+                mode = 'climb';
+            }
+
+            // Полосы скорости воздуха во время падения
+            if (mode === 'falling') {
+                windStreakTimer += dt;
+                if (windStreakTimer > 0.032) {
+                    windStreakTimer = 0;
+                    particles.push({
+                        kind: 'wind',
+                        x: Math.random() * W,
+                        y: -24,
+                        vx: sideWind * 0.12,
+                        vy: 740 + Math.random() * 280,
+                        len: 20 + Math.random() * 24,
+                        life: 0.75,
+                        decay: 3.1,
+                        color: 'rgba(255, 255, 255, 0.45)'
+                    });
+                }
+            }
+
+            // Боковой ветер на высоте > 180 м
+            const currentMeters = Math.max(0, Math.floor(climbPx / PIXELS_PER_METER));
+            if (currentMeters > 180) {
+                windChangeTimer -= dt;
+                if (windChangeTimer <= 0) {
+                    windChangeTimer = 3.5 + Math.random() * 4;
+                    const dir = Math.random() > 0.5 ? 1 : -1;
+                    const strength = Math.random() < 0.35 ? 0 : dir * (35 + Math.random() * 65);
+                    targetSideWind = strength;
+                }
+            } else {
+                targetSideWind = 0;
+            }
+            sideWind += (targetSideWind - sideWind) * Math.min(1, dt * 2.2);
+
+            // Плавная интерполяция высоты и анимаций
+            const climbLerpSpeed = (mode === 'falling') ? 30 : 16.5;
+            climbPx += (targetClimbPx - climbPx) * Math.min(1, dt * climbLerpSpeed);
+            limbPhase += (targetLimbPhase - limbPhase) * Math.min(1, dt * 18);
+            squash += (0 - squash) * Math.min(1, dt * 14);
+            bodyTilt += (0 - bodyTilt) * Math.min(1, dt * 12);
+
+            if (shakeTime > 0) {
+                shakeTime = Math.max(0, shakeTime - dt);
+            }
+
+            const meters = Math.max(0, Math.floor(climbPx / PIXELS_PER_METER));
+            const bZone = getBlendedZoneState(meters);
+
+            // Обновление HUD
+            metersEl.textContent = meters + ' м';
+            zoneEl.textContent = bZone.name;
+
+            if (mode === 'falling') {
+                pillFall.classList.add('show');
+                pillSlide.classList.remove('show');
+            } else if (mode === 'sliding') {
+                pillSlide.classList.add('show');
+                pillFall.classList.remove('show');
+            } else {
+                pillFall.classList.remove('show');
+                pillSlide.classList.remove('show');
+            }
+
+            if (comboCount >= 3 && mode !== 'falling') {
+                pillCombo.textContent = `КОМБО x${comboCount}`;
+                pillCombo.classList.add('show');
+            } else {
+                pillCombo.classList.remove('show');
+            }
+
+            if (Math.abs(sideWind) > 22) {
+                pillWind.textContent = sideWind > 0 ? 'ВЕТЕР →' : '← ВЕТЕР';
+                pillWind.classList.add('show');
+            } else {
+                pillWind.classList.remove('show');
+            }
+
+            if (meters > bestMeters) {
+                bestMeters = meters;
+                bestEl.textContent = bestMeters + ' м';
+                localStorage.setItem('wall_climb_best', String(bestMeters));
+            }
+
+            // Тост на каждых 100 м подъёма
+            const milestone = Math.floor(meters / 100) * 100;
+            if (milestone > 0 && milestone > lastMilestone && mode === 'climb') {
+                lastMilestone = milestone;
+                showToast(`Высота ${milestone} м!`);
+                playSound('milestone');
+            }
+
+            updateFlyingObjects(dt, meters);
+
+            // Рендер сцены с учётом тряски камеры
+            ctx.save();
+            if (shakeTime > 0) {
+                const mag = (shakeTime / 0.28) * shakeIntensity;
+                ctx.translate((Math.random() - 0.5) * mag, (Math.random() - 0.5) * mag);
+            }
+
+            const wall = getWallRect();
+            drawBackground(meters, bZone, timeSec);
+            drawFlyingLayer(false);     // объекты позади башни
+            drawWall(wall, bZone);        // стена с плавным переходом текстур и декора
+            drawClimber(wall, timeSec);  // минималистичный человечек
+            drawFlyingLayer(true);      // объекты перед башней
+            updateAndDrawParticles(dt); // крошки, искры, полосы ветра, всплывающий текст
+
+            ctx.restore();
+            requestAnimationFrame(frame);
+        }
+
+        requestAnimationFrame(frame);
+    })();
+    </script>
+</body>
+</html>
